@@ -22,7 +22,7 @@ class RawTOFPoint:
         self.N_bin = N_bin - darkcounts
         self.N_bin_err = np.sqrt( N_bin + darkcounts_err**2 ) # Gaussian error propagation, err(N_bin) = sqrt(N_bin); poisson
         self.t = self.index * 0.1 - delta_t - convolution_t
-        self.t_err = np.sqrt( (0.5*400/4000)**2 + delta_t_err**2 + convolution_t_err**2 ) # added 0.5*bin width to error
+        self.t_err = np.sqrt( (0.5*400/4000)**2 + delta_t_err**2 + convolution_t_err**2 ) # added 0.5*bin-width to error
         self.N_t = self.N_bin *10 # 10 = 4000 bins / 400 ms
         self.N_t_err = self.N_bin_err *10
         if self.t > 0.000001: 
