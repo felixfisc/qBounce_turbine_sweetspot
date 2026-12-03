@@ -403,6 +403,64 @@ class RebinnedTOFPointList(list):
 
         return peak_velocity, peak_velocity_err
 
+    @np.errstate(all='raise')
+    def find_peak_velocity_parabola(self, 
+                     v_low = None, v_high = None,
+                     a0 = 1.0, c0 = 0.0, k0=0.0, d0 = 0.0, 
+                     do_plot=False, do_print=False):
+
+        if v_low is None or v_low < self.v_min:
+            v_low = self.v_min
+        if v_high is None or v_high > self.v_max:
+            v_high = self.v_max
+
+        xdata = []
+        ydata = []
+        sigmas = []
+        for i in self.index:
+            if self[i].v >= v_low and self[i].v <= v_high:
+                xdata.append(self[i].v)
+                ydata.append(self[i].N_v)
+                sigmas.append(self[i].N_v_err)
+
+        #xdata = self.v
+        #ydata = self.N_v
+        #sigmas = self.N_v_err
+
+
+
+        parameters, pcov = scipy.optimize.curve_fit(quadratic_func, xdata, ydata, p0=[c0, a0, d0])
+        fit_A, fit_B, fit_C= parameters
+        err_A, err_B, err_C= np.sqrt(np.diag(pcov)) # diagonal elements are one standart deviation of parameter
+        fit_y = quadratic_func(xdata, fit_A, fit_B, fit_C)
+        if do_print == True:
+            print(f"For a*(x-c)**2 + d, Fit parameters: c={fit_A:.2f}+-{err_A:.2f}, a={fit_B:.4f}+-{err_B:.4f}, d={fit_C:.2f}+-{err_C:.2f}")
+
+        
+        residuen = (fit_y-ydata)
+        try:
+            r_s = residuen/sigmas
+        except:
+            print("Encountered error when dividing by sigma")
+            r_s =residuen/fit_y
+        chi2 = np.sum(( r_s )**2)
+        if (len(xdata)-1) == 0:
+            chi2_reduced = np.float('nan')
+        else:
+            chi2_reduced = chi2/(len(xdata)-1)
+
+        peak_velocity = fit_A
+        peak_velocity_err = err_A
+        if do_plot == True:
+            plt.errorbar(xdata, ydata, sigmas, fmt='.', label=self.label)
+            plt.plot(xdata, fit_y, marker='.', label=f"Best Parabola Fit, Reduced Chi2 = {chi2_reduced:.2E}")
+            plt.legend()
+            plt.xlabel("Velocity [m/s]")
+            plt.ylabel(r"counts [$(m/s)^{-1}$]")
+            plt.title("Find peak of rebinned velocity distribution")
+
+        return peak_velocity, peak_velocity_err
+
     def find_mean_velocity(self, do_print=False, do_newcode=True):
         # search for the mean velocity
         # errors due to poisson statistics are typically zero, because of large numbers
