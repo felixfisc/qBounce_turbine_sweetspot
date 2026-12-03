@@ -41,12 +41,24 @@ class RawTOFPointList(list):
             label = None,
             darkcounts = 0.0, 
             darkcounts_err = 0.0,
+            darkcounts_cut_index_low = None,
+            darkcounts_cut_index_high = None,
             delta_t = 0.0,
             delta_t_err = 0.0,
             convolution_t = 0.0,
             convolution_t_err = 0.0):
         super().__init__()
         self.length = len(N_bin_list)
+        ##### calculate background #####
+        if darkcounts < 0.001 and ( darkcounts_cut_index_low is not None or darkcounts_cut_index_high is not None ):
+            darkcounts = np.mean(N_bin_list[darkcounts_cut_index_low:darkcounts_cut_index_high])
+            if darkcounts_cut_index_low is None:
+                cut_low = 0
+                darkcounts_err = np.std(N_bin_list[darkcounts_cut_index_low:darkcounts_cut_index_high] / np.sqrt(darkcounts_cut_index_high-cut_low))
+            if darkcounts_cut_index_high is None:
+                cut_high = self.length
+                darkcounts_err = np.std(N_bin_list[darkcounts_cut_index_low:darkcounts_cut_index_high] / np.sqrt(cut_high-darkcounts_cut_index_low))
+        ##### apply individual properties #####
         for i in range(self.length):
             self.append(RawTOFPoint(
                 index = i, 
@@ -60,8 +72,51 @@ class RawTOFPointList(list):
                 convolution_t = convolution_t,
                 convolution_t_err = convolution_t_err
             ))
+        ##### apply collective properties #####
         self.s = s + 8.0 # chopper padding is 8 mm
         self.label = label
+        self.darkcounts_cut_index_low = darkcounts_cut_index_low
+        self.darkcounts_cut_index_high = darkcounts_cut_index_high
+        self.darkcounts = darkcounts 
+        self.darkcounts_err = darkcounts_err
+
+    def plot_darkcounts(self, padding = 100, fallback_cut_high_index = 400):
+        cut_high = self.darkcounts_cut_index_high
+        cut_low = self.darkcounts_cut_index_low
+        
+        if self.darkcounts_cut_index_high is None and self.darkcounts_cut_index_low is None: # when nothing specified plot first 400 bins
+            cut_high = fallback_cut_high_index
+            n_cut = cut_high
+            cut_plus_padding_high = np.minimum(self.length, cut_high + padding)
+            cut_plus_padding_low = None
+        elif self.darkcounts_cut_index_high is None and self.darkcounts_cut_index_low is not None: # when only cut_low is specified plot the last (self.length - cut_low) bins
+            n_cut = self.length - cut_low
+            cut_plus_padding_high = None
+            cut_plus_padding_low = np.maximum(1, cut_low - padding)
+        elif self.darkcounts_cut_index_high is not None and self.darkcounts_cut_index_low is None: # when only cut_high is specified plot the first (cut_high) bins
+            n_cut = cut_high  
+            cut_plus_padding_high = np.minimum(self.length, cut_high + padding)
+            cut_plus_padding_low = None
+        else:
+            n_cut = cut_high-cut_low
+            cut_plus_padding_high = np.minimum(self.length, cut_high + padding)
+            cut_plus_padding_low = np.maximum(1, cut_low - padding)
+
+        darkmeans_list = np.full(n_cut, self.darkcounts)
+
+        plt.scatter(self.bin_number[cut_plus_padding_low:cut_plus_padding_high], self.N_bin[cut_plus_padding_low:cut_plus_padding_high] + self.darkcounts*np.ones_like(self.N_bin[cut_plus_padding_low:cut_plus_padding_high]), label=self.label)
+        plt.plot(self.bin_number[cut_low:cut_high], darkmeans_list, label=f"mean = {self.darkcounts:.2f} +- {self.darkcounts_err:.2f}", color="black")
+        plt.fill_between(self.bin_number[cut_low:cut_high], darkmeans_list-self.darkcounts_err, darkmeans_list+self.darkcounts_err, alpha=0.5, facecolor="black")
+        plt.xlabel("Bin number")
+        plt.ylabel("Counts")
+        plt.grid(True)
+        plt.legend()
+        plt.title(f"Noise estimation based for bins {cut_low} - {cut_high}.")
+        if cut_high is None:
+            plt.title(f"Noise estimation based on the last {n_cut} bins.")
+        if cut_low is None:
+            plt.title(f"Noise estimation based on the first {n_cut} bins.")
+        plt.show()
 
     @property
     def bin_number(self):
