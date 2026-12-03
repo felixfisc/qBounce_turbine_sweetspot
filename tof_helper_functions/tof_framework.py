@@ -494,3 +494,6 @@ def gauss3(x,a,x0,sigma):
 def gauss4(x,a,x0,sigma, d):
     return a*np.exp(-(x-x0)**2/(2*sigma**2)) + d
 
+# Parabola
+def quadratic_func(x, c, a, d, k=0):
+    return a * (x-c)**2 + k * (x-c) + d
