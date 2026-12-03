@@ -183,6 +183,8 @@ class RebinnedTOFPointList(list):
             self.v_max = self.v_min + self.length*self.v_step
             self.s = input_list.s
             self.label = label
+            if label is None and input_list.label is not None:
+                self.label = "rebinned " + input_list.label
 
             for i in range(self.length):
                 current_v = self.v_min + i*self.v_step
