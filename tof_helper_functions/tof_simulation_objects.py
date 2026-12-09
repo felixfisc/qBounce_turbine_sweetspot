@@ -2,7 +2,7 @@ import numpy as np
 from matplotlib import pyplot as plt
 import math
 
-from tof_helper_functions.tof_framework import RawTOFPointList
+from tof_helper_functions.tof_framework import RawTOFPointList, RebinnedTOFPointList
 
 
 class SimUCNs:
@@ -23,6 +23,25 @@ class SimUCNs:
         plt.scatter(range(self.num_v), self.data, label=self.name, color='#9DD9D2')
         plt.xlabel("v [m/s]")
         plt.ylabel("N [counts]")
+        plt.title("Simulated incoming UCNs")
+        plt.legend()
+        plt.grid(True)
+        plt.show()
+
+
+class SimUCNs2:
+    def __init__(self, v, N_v, s=638, label = None):
+        self.label = label
+        self.v = v
+        self.N_v = N_v
+        self.length = len(self.v)
+        self.s = s
+
+    def plot(self):
+        plt.clf()
+        plt.scatter(self.v, self.N_v, label=self.label, color='#9DD9D2')
+        plt.xlabel("v [m/s]")
+        plt.ylabel("N [counts per m/s]")
         plt.title("Simulated incoming UCNs")
         plt.legend()
         plt.grid(True)
@@ -87,7 +106,9 @@ class Detector:
         self.sigma = sigma
         self.bins_per_ms = num_bins/t_max_ms
         self.is_SimUCNs = False
+        self.is_SimUCNs2 = False
         self.is_RawTOFPointList = False
+        self.is_RebinnedTOFPointList = False
         self.signal_to_noise_ratio = None
         
         if self.do_gaussian_noise:
@@ -116,10 +137,14 @@ class Detector:
 
         if isinstance(neutrons, SimUCNs):
             self.is_SimUCNs = True
+        elif isinstance(neutrons, SimUCNs2):
+            self.is_SimUCNs2 = True
         elif isinstance(neutrons, RawTOFPointList):
             self.is_RawTOFPointList = True
-        if not self.is_RawTOFPointList and not self.is_SimUCNs:
-            raise TypeError("Argument 'neutrons' must be of type 'SimUCNs'")
+        elif isinstance(neutrons, RebinnedTOFPointList):
+            self.is_RebinnedTOFPointList = True
+        else:
+            raise TypeError("Argument 'neutrons' not of accepted type.")
         if not isinstance(chopper, Chopper):
             raise TypeError("Argument 'chopper' must be of type 'Chopper'")
 
@@ -136,6 +161,20 @@ class Detector:
                             if bin < self.num_bins:
                                 self.data[bin]+=chopper.opening_value[i_chop]*neutrons.data[v]
 
+        if self.is_SimUCNs2:
+            N_v_to_N_bin_factor = 1.0 / (self.s_mm * self.bins_per_ms)
+            for i_chop in range(chopper.num_chop):
+                for i in range(len(neutrons.v)):
+                    if np.abs(neutrons.v[i]) > 0.01:
+                        t_ms =  self.s_mm/neutrons.v[i]
+                        t_total_ms = chopper.time_ms[i_chop] + t_ms
+                        bin = math.floor(self.bins_per_ms*t_total_ms)
+                        if self.do_cycle == True:
+                            self.data[bin % self.num_bins]+=chopper.opening_value[i_chop]*(neutrons.N_v[i] * neutrons.v[i]**2 * N_v_to_N_bin_factor)
+                        else:
+                            if bin < self.num_bins:
+                                self.data[bin]+=chopper.opening_value[i_chop]*(neutrons.N_v[i] * neutrons.v[i]**2 * N_v_to_N_bin_factor)
+
         if self.is_RawTOFPointList:
             if self.s_mm != neutrons.s:
                 print(f"Warning: Detector's s_mm = {self.s_mm} while neutrons' s = {neutrons.s} mm.")
@@ -150,6 +189,24 @@ class Detector:
                         else:
                             if bin < self.num_bins:
                                 self.data[bin]+=chopper.opening_value[i_chop]*neutrons[i].N_bin
+
+        if self.is_RebinnedTOFPointList:
+            N_v_to_N_bin_factor = 1.0 / (self.s_mm * self.bins_per_ms)
+            #N_v_to_N_bin_factor = 1.0
+            if self.s_mm != neutrons.s:
+                print(f"Warning: Detector's s_mm = {self.s_mm} while neutrons' s = {neutrons.s} mm.")
+            for i_chop in range(chopper.num_chop):
+                if chopper.opening_value[i_chop] > 0:
+                    for i in range(neutrons.length):
+                        if np.abs(neutrons.v[i]) > 0.01:
+                            t_ms =  self.s_mm/neutrons.v[i]
+                            t_total_ms = chopper.time_ms[i_chop] + t_ms
+                            bin = math.floor(self.bins_per_ms*t_total_ms)
+                            if self.do_cycle == True:
+                                self.data[bin % self.num_bins]+=chopper.opening_value[i_chop]* (neutrons.N_v[i] * neutrons.v[i]**2 * N_v_to_N_bin_factor)
+                            else:
+                                if bin < self.num_bins:
+                                    self.data[bin]+=chopper.opening_value[i_chop]* (neutrons.N_v[i] * neutrons.v[i]**2 * N_v_to_N_bin_factor)
 
         if self.noise is not None:
             self.signal_to_noise_ratio = (np.mean( np.array(self.data)**2 ))/ self.noise

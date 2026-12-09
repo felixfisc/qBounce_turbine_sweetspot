@@ -13,15 +13,17 @@ class RawTOFPoint:
             delta_t = 0.0,
             delta_t_err = 0.0,
             convolution_t = 0.0,
-            convolution_t_err = 0.0):
+            convolution_t_err = 0.0,
+            ms_per_bin = 0.1):
         if s < 0.001: raise ValueError("The length of the TOF tube s [mm] must be positive")
+        self.ms_per_bin = ms_per_bin
         self.index = index
         self.s = s + 8.0 # chopper padding is 8 mm
         self.label = label
         self.bin_number = index
         self.N_bin = N_bin - darkcounts
         self.N_bin_err = np.sqrt( N_bin + darkcounts_err**2 ) # Gaussian error propagation, err(N_bin) = sqrt(N_bin); poisson
-        self.t = self.index * 0.1 - delta_t - convolution_t
+        self.t = self.index * self.ms_per_bin - delta_t - convolution_t
         self.t_err = np.sqrt( (0.5*400/4000)**2 + delta_t_err**2 + convolution_t_err**2 ) # added 0.5*bin-width to error
         self.N_t = self.N_bin *10 # 10 = 4000 bins / 400 ms
         self.N_t_err = self.N_bin_err *10
@@ -46,9 +48,11 @@ class RawTOFPointList(list):
             delta_t = 0.0,
             delta_t_err = 0.0,
             convolution_t = 0.0,
-            convolution_t_err = 0.0):
+            convolution_t_err = 0.0,
+            ms_per_bin = 0.1):
         super().__init__()
         self.length = len(N_bin_list)
+        self.ms_per_bin = ms_per_bin
         ##### calculate background #####
         if darkcounts < 0.001 and ( darkcounts_cut_index_low is not None or darkcounts_cut_index_high is not None ):
             darkcounts = np.mean(N_bin_list[darkcounts_cut_index_low:darkcounts_cut_index_high])
@@ -70,7 +74,8 @@ class RawTOFPointList(list):
                 delta_t = delta_t,
                 delta_t_err = delta_t_err,
                 convolution_t = convolution_t,
-                convolution_t_err = convolution_t_err
+                convolution_t_err = convolution_t_err,
+                ms_per_bin = self.ms_per_bin
             ))
         ##### apply collective properties #####
         self.s = s + 8.0 # chopper padding is 8 mm
