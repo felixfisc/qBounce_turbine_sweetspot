@@ -192,7 +192,6 @@ class Detector:
 
         if self.is_RebinnedTOFPointList:
             N_v_to_N_bin_factor = 1.0 / (self.s_mm * self.bins_per_ms)
-            #N_v_to_N_bin_factor = 1.0
             if self.s_mm != neutrons.s:
                 print(f"Warning: Detector's s_mm = {self.s_mm} while neutrons' s = {neutrons.s} mm.")
             for i_chop in range(chopper.num_chop):
@@ -203,10 +202,13 @@ class Detector:
                             t_total_ms = chopper.time_ms[i_chop] + t_ms
                             bin = math.floor(self.bins_per_ms*t_total_ms)
                             if self.do_cycle == True:
-                                self.data[bin % self.num_bins]+=chopper.opening_value[i_chop]* (neutrons.N_v[i] * neutrons.v[i]**2 * N_v_to_N_bin_factor)
+                                #self.data[bin % self.num_bins]+=chopper.opening_value[i_chop]* (neutrons.N_v[i] * neutrons.v[i]**2 * N_v_to_N_bin_factor)
+                                self.data[bin % self.num_bins]+=chopper.opening_value[i_chop]* (neutrons[i].N_v * neutrons[i].v**2 * N_v_to_N_bin_factor)
                             else:
                                 if bin < self.num_bins:
-                                    self.data[bin]+=chopper.opening_value[i_chop]* (neutrons.N_v[i] * neutrons.v[i]**2 * N_v_to_N_bin_factor)
+                                    #self.data[bin]+=chopper.opening_value[i_chop]* (neutrons.N_v[i] * neutrons.v[i]**2 * N_v_to_N_bin_factor) # numerical nightmare; takes 100x longer
+                                    self.data[bin]+=chopper.opening_value[i_chop]* (neutrons[i].N_v * neutrons[i].v**2 * N_v_to_N_bin_factor)
+        
 
         if self.noise is not None:
             self.signal_to_noise_ratio = (np.mean( np.array(self.data)**2 ))/ self.noise
