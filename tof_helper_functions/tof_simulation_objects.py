@@ -112,6 +112,7 @@ class Detector:
         self.signal_to_noise_ratio = None
         
         if self.do_gaussian_noise:
+            print("WARNING: This adds non-physical noise to the data, use 'do_gaussian_noise = False' instead.")
             np.random.seed(0) # for reproducibility
             self.data = [np.random.normal(0,self.sigma) for i in range(self.num_bins)]
             for a in range(self.num_bins):
