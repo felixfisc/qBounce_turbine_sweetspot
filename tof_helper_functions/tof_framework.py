@@ -560,3 +560,36 @@ def gauss4(x,a,x0,sigma, d):
 # Parabola
 def quadratic_func(x, c, a, d, k=0):
     return a * (x-c)**2 + k * (x-c) + d
+
+def convert_pos_to_turbineheight(sw_pos, is_EDM=True):
+    # global variables
+    EDM_pos = 11990.0
+    EDM_mm = 184.4
+    EDM_height = 70.0
+    EDM_width = 70.0
+    EDM_norm_rate = 353891.75
+    EDM_background_rate = 12200.0
+    EDM_delta_x = 515.25
+
+    UCN_pos = 325.0
+    UCN_mm = 265.5
+    UCN_height = 50.0
+    UCN_width = 100.0
+    UCN_norm_rate = 189.13
+    UCN_background_rate = 1.560
+    UCN_delta_x = 513.5
+    th = []
+    # center and peripheral position of beam guides to be taken from drawing
+    th_EDM_center = 710.65
+    th_EDM_peri = 629.65
+    th_UCN_center = 722.85
+    th_UCN_peri = 803.85
+    if is_EDM == True:
+        step_mm = (th_EDM_center-th_EDM_peri)/(EDM_pos-UCN_pos)
+        for pos in sw_pos:
+            th.append(th_EDM_peri + step_mm*(pos-UCN_pos))
+    else: # measured at UCN guide
+        step_mm = (th_UCN_peri-th_UCN_center)/(EDM_pos-UCN_pos)
+        for pos in sw_pos:
+            th.append(th_UCN_center + step_mm*(pos-UCN_pos))
+    return np.array(th)
